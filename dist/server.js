@@ -1,13 +1,21 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+const node_crypto_1 = require("node:crypto");
 const app_1 = require("./app");
 const env_1 = require("./config/env");
 const redis_1 = require("./plugins/redis");
+const users_repository_1 = require("./repositories/users.repository");
+const password_service_1 = require("./services/password.service");
+const auth_service_1 = require("./services/auth.service");
 async function start() {
-    const app = (0, app_1.buildApp)();
     const redis = (0, redis_1.buildRedisClient)();
-    redis.on('error', (error) => {
-        app.log.error(error, 'Redis error');
+    const userRepository = new users_repository_1.RedisUserRepository(redis);
+    const passwordService = new password_service_1.PasswordService();
+    const dummyPasswordHash = await passwordService.hash((0, node_crypto_1.randomBytes)(32).toString('hex'));
+    const authService = new auth_service_1.AuthService(userRepository, passwordService, dummyPasswordHash);
+    const app = (0, app_1.buildApp)(authService);
+    redis.on('error', () => {
+        app.log.error('Redis connection error');
     });
     app.addHook('onClose', async () => {
         if (redis.isOpen) {
@@ -24,14 +32,24 @@ async function start() {
         const shutdown = async () => {
             await app.close();
         };
-        process.once('SIGINT', shutdown);
-        process.once('SIGTERM', shutdown);
+        process.once('SIGINT', () => {
+            void shutdown().catch(() => {
+                process.exitCode = 1;
+            });
+        });
+        process.once('SIGTERM', () => {
+            void shutdown().catch(() => {
+                process.exitCode = 1;
+            });
+        });
     }
     catch (error) {
-        app.log.error(error);
         await app.close();
-        process.exit(1);
+        throw error;
     }
 }
-void start();
+void start().catch(() => {
+    console.error('Application failed to start');
+    process.exitCode = 1;
+});
 //# sourceMappingURL=server.js.map

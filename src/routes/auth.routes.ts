@@ -4,9 +4,10 @@ import type {
     FastifyReply
 } from 'fastify';
 
-import type { Credentials } from '../models/user';
-import type { AuthService } from '../services/auth.service';
-
+import type {Credentials} from '../models/user';
+import type {AuthService} from '../services/auth.service';
+import type {RedisRateLimiter} from '../services/rate-limit.service';
+import {normalizeUsername} from '../utils/username';
 import {
     registrationSchema,
     authenticationSchema
@@ -35,13 +36,22 @@ async function requireJson(
 
 export function registerAuthRoutes(
     app: FastifyInstance,
-    authService: AuthOperations
+    authService: AuthOperations,
+    rateLimiter?: RedisRateLimiter
 ) {
     app.post<{ Body: Credentials }>(
         '/users',
         {
             schema: registrationSchema,
-            onRequest: requireJson
+            onRequest: async (request, reply) => {
+                await rateLimiter?.enforce(
+                    `register:ip:${request.ip}`,
+                    20,
+                    60
+                );
+
+                return requireJson(request, reply);
+            }
         },
         async (request, reply) => {
             const created = await authService.register(
@@ -64,7 +74,26 @@ export function registerAuthRoutes(
         '/auth/login',
         {
             schema: authenticationSchema,
-            onRequest: requireJson
+            onRequest: async (request, reply) => {
+                await rateLimiter?.enforce(
+                    `login:ip:${request.ip}`,
+                    60,
+                    60
+                );
+
+                return requireJson(request, reply);
+            },
+            preHandler: async (request) => {
+                const username = normalizeUsername(
+                    request.body.username
+                );
+
+                await rateLimiter?.enforce(
+                    `login:username:${username}`,
+                    10,
+                    60
+                );
+            }
         },
         async (request, reply) => {
             const authenticated = await authService.authenticate(

@@ -4,7 +4,8 @@ import { PasswordService } from './password.service';
 export declare class AuthService {
     private readonly userRepository;
     private readonly passwordService;
-    constructor(userRepository: UserRepository, passwordService: PasswordService);
+    private readonly dummyPasswordHash;
+    constructor(userRepository: UserRepository, passwordService: PasswordService, dummyPasswordHash: string);
     register(credentials: Credentials): Promise<boolean>;
     authenticate(credentials: Credentials): Promise<boolean>;
 }

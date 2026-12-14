@@ -1,5 +1,5 @@
 import Fastify from 'fastify';
-
+import { registerErrorHandler } from './utils/error-handler';
 import {
     registerAuthRoutes,
     type AuthOperations
@@ -31,6 +31,7 @@ export function buildApp(authService: AuthOperations) {
         };
     });
 
+    registerErrorHandler(app);
     registerAuthRoutes(app, authService);
 
     return app;

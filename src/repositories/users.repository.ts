@@ -1,5 +1,6 @@
 import type { User } from '../models/user';
 import type { buildRedisClient } from '../plugins/redis';
+import { redisOperation } from '../utils/redis-operation';
 
 type RedisClient = ReturnType<typeof buildRedisClient>;
 
@@ -17,18 +18,20 @@ export class RedisUserRepository implements UserRepository {
     }
 
     async create(user: User): Promise<boolean> {
-        const result = await this.redis.set(
-            this.getKey(user.username),
-            JSON.stringify(user),
-            { NX: true }
+        const result = await redisOperation(() =>
+            this.redis.set(
+                this.getKey(user.username),
+                JSON.stringify(user),
+                { NX: true }
+            )
         );
 
         return result === 'OK';
     }
 
     async findByUsername(username: string): Promise<User | null> {
-        const value = await this.redis.get(
-            this.getKey(username)
+        const value = await redisOperation(() =>
+            this.redis.get(this.getKey(username))
         );
 
         if (value === null) {

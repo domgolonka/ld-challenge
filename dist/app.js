@@ -5,9 +5,18 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.buildApp = buildApp;
 const fastify_1 = __importDefault(require("fastify"));
-function buildApp() {
+const error_handler_1 = require("./utils/error-handler");
+const auth_routes_1 = require("./routes/auth.routes");
+function buildApp(authService) {
     const app = (0, fastify_1.default)({
-        logger: true,
+        logger: {
+            level: process.env.LOG_LEVEL ?? 'info',
+            redact: [
+                'req.headers.authorization',
+                'req.headers.cookie',
+                'req.body.password'
+            ]
+        },
         bodyLimit: 8192,
         ajv: {
             customOptions: {
@@ -21,6 +30,8 @@ function buildApp() {
             status: 'ok'
         };
     });
+    (0, error_handler_1.registerErrorHandler)(app);
+    (0, auth_routes_1.registerAuthRoutes)(app, authService);
     return app;
 }
 //# sourceMappingURL=app.js.map
