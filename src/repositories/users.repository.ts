@@ -17,12 +17,24 @@ export class RedisUserRepository implements UserRepository {
     }
 
     async create(user: User): Promise<boolean> {
-        // TODO: create a user in redis
-        throw new Error('Not implemented');
+        const result = await this.redis.set(
+            this.getKey(user.username),
+            JSON.stringify(user),
+            { NX: true }
+        );
+
+        return result === 'OK';
     }
 
     async findByUsername(username: string): Promise<User | null> {
-        // TODO: Retrieve and deserialize the user
-        throw new Error('Not implemented');
+        const value = await this.redis.get(
+            this.getKey(username)
+        );
+
+        if (value === null) {
+            return null;
+        }
+
+        return JSON.parse(value) as User;
     }
 }
