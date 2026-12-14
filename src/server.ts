@@ -1,13 +1,38 @@
-import {buildApp} from './app';
-import {config} from './config/env';
-import {buildRedisClient} from './plugins/redis';
+import { randomBytes } from 'node:crypto';
+
+import { buildApp } from './app';
+import { config } from './config/env';
+import { buildRedisClient } from './plugins/redis';
+
+import {
+    RedisUserRepository
+} from './repositories/users.repository';
+
+import { PasswordService } from './services/password.service';
+import { AuthService } from './services/auth.service';
 
 async function start() {
-    const app = buildApp();
+
     const redis = buildRedisClient();
 
-    redis.on('error', (error) => {
-        app.log.error(error, 'Redis error');
+    const userRepository = new RedisUserRepository(redis);
+
+    const passwordService = new PasswordService();
+
+    const dummyPasswordHash = await passwordService.hash(
+        randomBytes(32).toString('hex')
+    );
+
+    const authService = new AuthService(
+        userRepository,
+        passwordService,
+        dummyPasswordHash
+    );
+
+    const app = buildApp(authService);
+
+    redis.on('error', () => {
+        app.log.error('Redis connection error');
     });
 
     app.addHook('onClose', async () => {
@@ -30,14 +55,25 @@ async function start() {
             await app.close();
         };
 
-        process.once('SIGINT', shutdown);
-        process.once('SIGTERM', shutdown);
+        process.once('SIGINT', () => {
+            void shutdown().catch(() => {
+                process.exitCode = 1;
+            });
+        });
+
+        process.once('SIGTERM', () => {
+            void shutdown().catch(() => {
+                process.exitCode = 1;
+            });
+        });
 
     } catch (error) {
-        app.log.error(error);
         await app.close();
-        process.exit(1);
+        throw error;
     }
 }
 
-void start();
+void start().catch(() => {
+    console.error('Application failed to start');
+    process.exitCode = 1;
+});

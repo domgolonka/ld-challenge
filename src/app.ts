@@ -1,8 +1,21 @@
 import Fastify from 'fastify';
 
-export function buildApp() {
+import {
+    registerAuthRoutes,
+    type AuthOperations
+} from './routes/auth.routes';
+
+export function buildApp(authService: AuthOperations) {
+
     const app = Fastify({
-        logger: true,
+        logger: {
+            level: process.env.LOG_LEVEL ?? 'info',
+            redact: [
+                'req.headers.authorization',
+                'req.headers.cookie',
+                'req.body.password'
+            ]
+        },
         bodyLimit: 8192,
         ajv: {
             customOptions: {
@@ -17,6 +30,8 @@ export function buildApp() {
             status: 'ok'
         };
     });
+
+    registerAuthRoutes(app, authService);
 
     return app;
 }
