@@ -18,6 +18,30 @@ export type AuthOperations = Pick<
     'register' | 'authenticate'
 >;
 
+interface RateLimit {
+    readonly maxRequests: number;
+    readonly windowSeconds: number;
+}
+
+// Login is limited per (username, IP) so a failing client only locks itself
+// out. The per-username cap across all IPs is deliberately much looser: it
+// slows distributed guessing without letting a single client lock out a
+// victim. A determined multi-IP attacker can still trigger it.
+const RATE_LIMITS = {
+    registerPerIp: {maxRequests: 20, windowSeconds: 60},
+    loginPerIp: {maxRequests: 60, windowSeconds: 60},
+    loginPerUsernameAndIp: {maxRequests: 10, windowSeconds: 60},
+    loginPerUsername: {maxRequests: 100, windowSeconds: 60}
+} as const satisfies Record<string, RateLimit>;
+
+async function enforceLimit(
+    rateLimiter: RedisRateLimiter | undefined,
+    key: string,
+    limit: RateLimit
+): Promise<void> {
+    await rateLimiter?.enforce(key, limit.maxRequests, limit.windowSeconds);
+}
+
 async function requireJson(
     request: FastifyRequest,
     reply: FastifyReply
@@ -44,10 +68,10 @@ export function registerAuthRoutes(
         {
             schema: registrationSchema,
             onRequest: async (request, reply) => {
-                await rateLimiter?.enforce(
+                await enforceLimit(
+                    rateLimiter,
                     `register:ip:${request.ip}`,
-                    20,
-                    60
+                    RATE_LIMITS.registerPerIp
                 );
 
                 return requireJson(request, reply);
@@ -75,10 +99,10 @@ export function registerAuthRoutes(
         {
             schema: authenticationSchema,
             onRequest: async (request, reply) => {
-                await rateLimiter?.enforce(
+                await enforceLimit(
+                    rateLimiter,
                     `login:ip:${request.ip}`,
-                    60,
-                    60
+                    RATE_LIMITS.loginPerIp
                 );
 
                 return requireJson(request, reply);
@@ -88,10 +112,16 @@ export function registerAuthRoutes(
                     request.body.username
                 );
 
-                await rateLimiter?.enforce(
+                await enforceLimit(
+                    rateLimiter,
+                    `login:username-ip:${username}:${request.ip}`,
+                    RATE_LIMITS.loginPerUsernameAndIp
+                );
+
+                await enforceLimit(
+                    rateLimiter,
                     `login:username:${username}`,
-                    10,
-                    60
+                    RATE_LIMITS.loginPerUsername
                 );
             }
         },

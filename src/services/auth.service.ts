@@ -15,12 +15,14 @@ export class AuthService {
     async register(credentials: Credentials): Promise<boolean> {
         const username = normalizeUsername(credentials.username);
 
-        const passwordHash = await this.passwordService.hash(
-            credentials.password
-        );
+        // Reject weak passwords before paying for an Argon2 hash.
         validatePassword(
             credentials.password,
             username
+        );
+
+        const passwordHash = await this.passwordService.hash(
+            credentials.password
         );
 
         return this.userRepository.create({

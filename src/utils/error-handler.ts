@@ -30,15 +30,35 @@ export function registerErrorHandler(app: FastifyInstance) {
 
         if (error instanceof WeakPasswordError) {
             return reply.code(400).send({
-                error: 'Please choose a less common password'
+                error: 'Password does not meet security requirements',
+                details: [{field: 'password', message: error.reason}]
             });
         }
 
         if (error instanceof Error) {
 
-            if ('validation' in error && error.validation) {
+            if ('validation' in error && Array.isArray(error.validation)) {
                 return reply.code(400).send({
-                    error: 'Invalid request data'
+                    error: 'Invalid request data',
+                    details: error.validation.map(issue => ({
+                        field: issue.instancePath.slice(1) ||
+                            issue.params.missingProperty ||
+                            issue.params.additionalProperty ||
+                            'body',
+                        message: issue.message
+                    }))
+                });
+            }
+
+            if ('code' in error && error.code === 'FST_ERR_CTP_EMPTY_JSON_BODY') {
+                return reply.code(400).send({
+                    error: 'Request body must not be empty'
+                });
+            }
+
+            if ('code' in error && error.code === 'FST_ERR_CTP_INVALID_JSON_BODY') {
+                return reply.code(400).send({
+                    error: 'Request body is not valid JSON'
                 });
             }
 
@@ -68,6 +88,14 @@ export function registerErrorHandler(app: FastifyInstance) {
 
         return reply.code(500).send({
             error: 'Internal server error'
+        });
+    });
+}
+
+export function registerNotFoundHandler(app: FastifyInstance) {
+    app.setNotFoundHandler((request, reply) => {
+        return reply.code(404).send({
+            error: 'Route not found'
         });
     });
 }

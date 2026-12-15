@@ -13,7 +13,7 @@ export class RateLimitError extends Error {
 }
 
 export class WeakPasswordError extends Error {
-    constructor() {
+    constructor(public readonly reason: string) {
         super('Password does not meet security requirements');
         this.name = 'WeakPasswordError';
     }

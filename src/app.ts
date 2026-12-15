@@ -1,5 +1,8 @@
 import Fastify from 'fastify';
-import {registerErrorHandler} from './utils/error-handler';
+import {
+    registerErrorHandler,
+    registerNotFoundHandler
+} from './utils/error-handler';
 import {
     registerAuthRoutes,
     type AuthOperations
@@ -40,6 +43,7 @@ export function buildApp(authService: AuthOperations, rateLimiter?: RedisRateLim
     });
 
     registerErrorHandler(app);
+    registerNotFoundHandler(app);
     registerAuthRoutes(app, authService, rateLimiter);
 
     return app;
