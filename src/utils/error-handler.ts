@@ -1,7 +1,38 @@
-import type { FastifyInstance } from 'fastify';
+import type {FastifyInstance} from 'fastify';
+
+import {
+    RateLimitError,
+    ServiceUnavailableError,
+    WeakPasswordError
+} from '../errors/app.errors';
 
 export function registerErrorHandler(app: FastifyInstance) {
+
     app.setErrorHandler((error, request, reply) => {
+
+        if (error instanceof RateLimitError) {
+            return reply
+                .header('Retry-After', error.retryAfter)
+                .code(429)
+                .send({
+                    error: 'Too many requests'
+                });
+        }
+
+        if (error instanceof ServiceUnavailableError) {
+
+            request.log.error('Redis operation failed');
+
+            return reply.code(503).send({
+                error: 'Service temporarily unavailable'
+            });
+        }
+
+        if (error instanceof WeakPasswordError) {
+            return reply.code(400).send({
+                error: 'Please choose a less common password'
+            });
+        }
 
         if (error instanceof Error) {
 
@@ -12,7 +43,9 @@ export function registerErrorHandler(app: FastifyInstance) {
             }
 
             if ('statusCode' in error) {
+
                 switch (error.statusCode) {
+
                     case 400:
                         return reply.code(400).send({
                             error: 'Invalid request'

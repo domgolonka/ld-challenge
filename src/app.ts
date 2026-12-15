@@ -1,11 +1,13 @@
 import Fastify from 'fastify';
-import { registerErrorHandler } from './utils/error-handler';
+import {registerErrorHandler} from './utils/error-handler';
 import {
     registerAuthRoutes,
     type AuthOperations
 } from './routes/auth.routes';
 
-export function buildApp(authService: AuthOperations) {
+import type {RedisRateLimiter} from './services/rate-limit.service';
+
+export function buildApp(authService: AuthOperations, rateLimiter?: RedisRateLimiter) {
 
     const app = Fastify({
         logger: {
@@ -31,8 +33,14 @@ export function buildApp(authService: AuthOperations) {
         };
     });
 
+    app.addHook('onSend', async (request, reply, payload) => {
+        reply.header('Cache-Control', 'no-store');
+
+        return payload;
+    });
+
     registerErrorHandler(app);
-    registerAuthRoutes(app, authService);
+    registerAuthRoutes(app, authService, rateLimiter);
 
     return app;
 }

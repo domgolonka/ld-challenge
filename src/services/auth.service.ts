@@ -2,6 +2,7 @@ import type { UserRepository } from '../repositories/users.repository';
 import type { Credentials } from '../models/user';
 import { PasswordService } from './password.service';
 import {normalizeUsername} from "../utils/username";
+import {validatePassword} from './password-policy.service';
 
 export class AuthService {
 
@@ -16,6 +17,10 @@ export class AuthService {
 
         const passwordHash = await this.passwordService.hash(
             credentials.password
+        );
+        validatePassword(
+            credentials.password,
+            username
         );
 
         return this.userRepository.create({

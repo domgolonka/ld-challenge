@@ -1,15 +1,16 @@
-import { randomBytes } from 'node:crypto';
+import {randomBytes} from 'node:crypto';
 
-import { buildApp } from './app';
-import { config } from './config/env';
-import { buildRedisClient } from './plugins/redis';
+import {buildApp} from './app';
+import {config} from './config/env';
+import {buildRedisClient} from './plugins/redis';
+import {RedisRateLimiter} from './services/rate-limit.service';
 
 import {
     RedisUserRepository
 } from './repositories/users.repository';
 
-import { PasswordService } from './services/password.service';
-import { AuthService } from './services/auth.service';
+import {PasswordService} from './services/password.service';
+import {AuthService} from './services/auth.service';
 
 async function start() {
 
@@ -29,7 +30,8 @@ async function start() {
         dummyPasswordHash
     );
 
-    const app = buildApp(authService);
+    const rateLimiter = new RedisRateLimiter(redis);
+    const app = buildApp(authService, rateLimiter);
 
     redis.on('error', () => {
         app.log.error('Redis connection error');
