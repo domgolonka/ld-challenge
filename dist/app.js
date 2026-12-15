@@ -7,7 +7,7 @@ exports.buildApp = buildApp;
 const fastify_1 = __importDefault(require("fastify"));
 const error_handler_1 = require("./utils/error-handler");
 const auth_routes_1 = require("./routes/auth.routes");
-function buildApp(authService) {
+function buildApp(authService, rateLimiter) {
     const app = (0, fastify_1.default)({
         logger: {
             level: process.env.LOG_LEVEL ?? 'info',
@@ -30,8 +30,13 @@ function buildApp(authService) {
             status: 'ok'
         };
     });
+    app.addHook('onSend', async (request, reply, payload) => {
+        reply.header('Cache-Control', 'no-store');
+        return payload;
+    });
     (0, error_handler_1.registerErrorHandler)(app);
-    (0, auth_routes_1.registerAuthRoutes)(app, authService);
+    (0, error_handler_1.registerNotFoundHandler)(app);
+    (0, auth_routes_1.registerAuthRoutes)(app, authService, rateLimiter);
     return app;
 }
 //# sourceMappingURL=app.js.map

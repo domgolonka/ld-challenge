@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthService = void 0;
 const username_1 = require("../utils/username");
+const password_policy_service_1 = require("./password-policy.service");
 class AuthService {
     userRepository;
     passwordService;
@@ -13,6 +14,8 @@ class AuthService {
     }
     async register(credentials) {
         const username = (0, username_1.normalizeUsername)(credentials.username);
+        // Reject weak passwords before paying for an Argon2 hash.
+        (0, password_policy_service_1.validatePassword)(credentials.password, username);
         const passwordHash = await this.passwordService.hash(credentials.password);
         return this.userRepository.create({
             username,
